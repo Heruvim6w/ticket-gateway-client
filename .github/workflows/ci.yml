@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    env:
+      LEADBOOK_TOKEN: 'test-token'
+      APP_ENV: testing
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v4
+        with:
+          php-version: '8.2'
+          coverage: none
+          extensions: mbstring, pcntl, bcmath, sqlite3
+          ini-values: post_max_size=256M, memory_limit=2G
+
+      - name: Validate composer
+        run: composer --version
+
+      - name: Install dependencies
+        run: composer install --no-progress --no-suggest --prefer-dist --no-interaction
+
+      - name: Prepare storage and sqlite
+        run: |
+          mkdir -p storage/framework/{cache,sessions,testing,views}
+          mkdir -p bootstrap/cache
+          touch database/database.sqlite || true
+          php artisan key:generate --ansi
+
+      - name: Generate Swagger docs
+        run: php artisan l5-swagger:generate || true
+
+      - name: Run tests
+        run: ./vendor/bin/phpunit --colors=always
